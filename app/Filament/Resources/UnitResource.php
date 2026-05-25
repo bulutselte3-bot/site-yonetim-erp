@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Filament\Resources;
+
+use App\Filament\Resources\UnitResource\Pages;
+use App\Models\Block;
+use App\Models\Unit;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+
+class UnitResource extends Resource
+{
+    protected static ?string $model = Unit::class;
+
+    protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedHome;
+
+    protected static ?string $navigationLabel = 'Daireler';
+
+    protected static ?string $modelLabel = 'Daire';
+
+    protected static ?string $pluralModelLabel = 'Daireler';
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Tanımlar';
+
+    protected static ?int $navigationSort = 2;
+
+    protected static ?string $recordTitleAttribute = 'door_no';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Select::make('block_id')->label('Blok')->options(Block::query()->pluck('name', 'id'))->required()->searchable(),
+            TextInput::make('door_no')->label('Kapı No')->required(),
+            TextInput::make('floor')->label('Kat')->numeric(),
+            TextInput::make('gross_m2')->label('Brüt m²')->numeric(),
+            TextInput::make('net_m2')->label('Net m²')->numeric(),
+            TextInput::make('share_ratio')->label('Arsa Payı')->numeric()->default(1),
+            Select::make('status')->label('Durum')->options(['active' => 'Aktif', 'inactive' => 'Pasif'])->default('active'),
+            Textarea::make('notes')->label('Not')->columnSpanFull(),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                TextColumn::make('block.code')->label('Blok'),
+                TextColumn::make('door_no')->label('Daire')->searchable(),
+                TextColumn::make('floor')->label('Kat'),
+                TextColumn::make('net_m2')->label('Net m²'),
+                TextColumn::make('share_ratio')->label('Pay'),
+                TextColumn::make('status')->label('Durum')->badge(),
+            ])
+            ->defaultSort('block_id');
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListUnits::route('/'),
+            'create' => Pages\CreateUnit::route('/create'),
+            'edit' => Pages\EditUnit::route('/{record}/edit'),
+        ];
+    }
+}
