@@ -56,3 +56,13 @@ php artisan serve
 ```
 
 Tarayıcı: http://127.0.0.1:8000/admin
+
+## Git (push)
+
+Sistemde `git` yoksa Winget ile kurun veya projedeki `.tools` altına portable MinGit ekleyin:
+
+```powershell
+winget install Git.Git -e --accept-package-agreements
+git remote add origin https://github.com/bulutselte3-bot/site-yonetim-erp.git
+git push -u origin main
+```

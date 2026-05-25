@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ChargeRunLine extends Model
 {
@@ -29,5 +30,17 @@ class ChargeRunLine extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(Account::class);
+    }
+
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(PaymentAllocation::class);
+    }
+
+    public function openAmount(): float
+    {
+        $allocated = (float) $this->allocations()->sum('amount');
+
+        return max(0, (float) $this->amount - $allocated);
     }
 }

@@ -19,9 +19,9 @@ class DistributionCalculator
         }
 
         $weights = match ($method) {
-            DistributionMethod::Equal => $units->mapWithKeys(fn (Unit $u) => [$u->id => 1.0]),
-            DistributionMethod::ShareRatio => $units->mapWithKeys(fn (Unit $u) => [$u->id => (float) $u->share_ratio]),
-            DistributionMethod::NetM2 => $units->mapWithKeys(fn (Unit $u) => [$u->id => (float) ($u->net_m2 ?: 1)]),
+            DistributionMethod::Equal,
+            DistributionMethod::Block => $units->mapWithKeys(fn (Unit $u) => [$u->id => 1.0]),
+            DistributionMethod::ShareRatio => $units->mapWithKeys(fn (Unit $u) => [$u->id => max(0.0001, (float) $u->share_ratio)]),
             DistributionMethod::Consumption => $units->mapWithKeys(fn (Unit $u) => [$u->id => 1.0]),
         };
 

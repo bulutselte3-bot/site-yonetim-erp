@@ -2,14 +2,17 @@
 
 namespace App\Models;
 
+use App\Concerns\LogsSiteErpActivity;
 use App\Enums\DistributionMethod;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ExpenseBill extends Model
 {
+    use LogsSiteErpActivity;
+
     protected $fillable = [
-        'title', 'bill_date', 'due_date', 'expense_category_id', 'total_amount',
+        'title', 'bill_date', 'due_date', 'expense_category_id', 'block_id', 'total_amount',
         'distribution_method', 'status', 'charge_run_id', 'notes',
     ];
 
@@ -26,6 +29,11 @@ class ExpenseBill extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(ExpenseCategory::class, 'expense_category_id');
+    }
+
+    public function block(): BelongsTo
+    {
+        return $this->belongsTo(Block::class);
     }
 
     public function chargeRun(): BelongsTo

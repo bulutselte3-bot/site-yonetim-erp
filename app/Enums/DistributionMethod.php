@@ -6,7 +6,7 @@ enum DistributionMethod: string
 {
     case Equal = 'equal';
     case ShareRatio = 'share_ratio';
-    case NetM2 = 'net_m2';
+    case Block = 'block';
     case Consumption = 'consumption';
 
     public function label(): string
@@ -14,7 +14,7 @@ enum DistributionMethod: string
         return match ($this) {
             self::Equal => 'Eşit',
             self::ShareRatio => 'Arsa Payı',
-            self::NetM2 => 'Net m²',
+            self::Block => 'Blok',
             self::Consumption => 'Tüketim',
         };
     }

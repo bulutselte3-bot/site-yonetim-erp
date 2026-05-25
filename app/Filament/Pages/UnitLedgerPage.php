@@ -2,8 +2,11 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\AuthorizesSiteErpAccess;
 use App\Models\Unit;
+use App\Services\ResidentPortalService;
 use App\Services\AccountStatementService;
+use App\Support\MonthlyReportPeriod;
 use BackedEnum;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -20,7 +23,21 @@ use Illuminate\Support\Collection;
 
 class UnitLedgerPage extends Page implements HasForms, HasTable
 {
+    use AuthorizesSiteErpAccess;
     use InteractsWithForms;
+
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+
+        if (app(ResidentPortalService::class)->isPortalUser($user)) {
+            return $user?->can('ledger.view') ?? false;
+        }
+
+        return parent::canAccess();
+    }
+
+    protected static string $siteErpPermission = 'ledger.view';
     use InteractsWithTable;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
@@ -29,13 +46,19 @@ class UnitLedgerPage extends Page implements HasForms, HasTable
 
     protected static ?string $title = 'Daire Cari Ekstre';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Muhasebe';
+    protected static string|\UnitEnum|null $navigationGroup = 'Raporlar';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 5;
+
+    protected static ?string $slug = 'cari-ekstre';
 
     protected string $view = 'filament.pages.unit-ledger';
 
     public ?int $unitId = null;
+
+    public ?int $year = null;
+
+    public ?int $month = null;
 
     public ?string $fromDate = null;
 
@@ -43,7 +66,29 @@ class UnitLedgerPage extends Page implements HasForms, HasTable
 
     public function mount(): void
     {
-        $this->form->fill();
+        $portal = app(ResidentPortalService::class);
+
+        if (request()->filled('unit')) {
+            $requested = (int) request()->query('unit');
+            if ($portal->canAccessUnit(auth()->user(), $requested)) {
+                $this->unitId = $requested;
+            }
+        }
+
+        if ($this->unitId === null && $portal->isPortalUser(auth()->user())) {
+            $this->unitId = $portal->allowedUnitIds(auth()->user())[0] ?? null;
+        }
+
+        $this->year = (int) session('report_year', now()->year);
+        $this->month = (int) session('report_month', now()->month);
+        $this->applyPeriodDates();
+        $this->form->fill([
+            'unitId' => $this->unitId,
+            'year' => $this->year,
+            'month' => $this->month,
+            'fromDate' => $this->fromDate,
+            'toDate' => $this->toDate,
+        ]);
     }
 
     public function form(Schema $schema): Schema
@@ -52,14 +97,60 @@ class UnitLedgerPage extends Page implements HasForms, HasTable
             ->components([
                 Select::make('unitId')
                     ->label('Daire')
-                    ->options(Unit::query()->with('block')->get()->mapWithKeys(fn ($u) => [$u->id => $u->label()]))
+                    ->options(fn () => app(ResidentPortalService::class)
+                        ->scopeUnitsQuery(Unit::query()->with('block'), auth()->user())
+                        ->get()
+                        ->mapWithKeys(fn ($u) => [$u->id => $u->label()]))
                     ->searchable()
                     ->live()
+                    ->disabled(fn () => app(ResidentPortalService::class)->isPortalUser(auth()->user())
+                        && count(app(ResidentPortalService::class)->allowedUnitIds(auth()->user())) <= 1)
                     ->required(),
-                DatePicker::make('fromDate')->label('Başlangıç'),
-                DatePicker::make('toDate')->label('Bitiş'),
+                Select::make('year')
+                    ->label('Yıl')
+                    ->options(MonthlyReportPeriod::yearOptions())
+                    ->live()
+                    ->required(),
+                Select::make('month')
+                    ->label('Ay')
+                    ->options(MonthlyReportPeriod::monthOptions())
+                    ->live()
+                    ->required(),
+                DatePicker::make('fromDate')->label('Başlangıç')->live(),
+                DatePicker::make('toDate')->label('Bitiş')->live(),
             ])
+            ->columns(2)
             ->statePath('');
+    }
+
+    public function updatedYear(): void
+    {
+        $this->onPeriodChanged();
+    }
+
+    public function updatedMonth(): void
+    {
+        $this->onPeriodChanged();
+    }
+
+    protected function onPeriodChanged(): void
+    {
+        session([
+            'report_year' => $this->year,
+            'report_month' => $this->month,
+        ]);
+        $this->applyPeriodDates();
+    }
+
+    protected function applyPeriodDates(): void
+    {
+        if (! $this->year || ! $this->month) {
+            return;
+        }
+
+        [$from, $to] = MonthlyReportPeriod::from($this->year, $this->month)->dateRange();
+        $this->fromDate = $from;
+        $this->toDate = $to;
     }
 
     public function table(Table $table): Table
@@ -93,5 +184,16 @@ class UnitLedgerPage extends Page implements HasForms, HasTable
             $this->fromDate,
             $this->toDate,
         );
+    }
+
+    public function pdfQuery(): array
+    {
+        return array_filter([
+            'unit' => $this->unitId,
+            'year' => $this->year,
+            'month' => $this->month,
+            'from' => $this->fromDate,
+            'to' => $this->toDate,
+        ]);
     }
 }

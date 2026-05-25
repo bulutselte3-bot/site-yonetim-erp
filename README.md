@@ -1,50 +1,44 @@
 ﻿# Site Yönetim ERP
 
-Apartman / site yönetimi için Laravel + Filament tabanlı ERP (geliştirme aşamasında).
+Laravel 13 + Filament 4 ile apartman / site yönetimi (çift taraflı defter, aidat, ısınma, ek gider, tahsilat, raporlar).
 
-## Şu an çalışan
-
-- Laravel 13 + Filament 4 admin paneli
-- SQLite ile hızlı yerel kurulum
-- Giriş: **admin@siteyonetim.test** / **Admin123!**
-
-## Hemen çalıştırma (bu PC)
+## Çalıştırma
 
 ```powershell
 cd "C:\Users\ABRA\.cursor\projects\new proje site yönetimi"
+php artisan migrate:fresh --seed
 php artisan serve
 ```
 
-Tarayıcı:
+- **Panel:** http://127.0.0.1:8000/admin
+- PHP **8.3+** gerekir (`INSTALL_PHP.md`)
 
-- Ana sayfa: http://127.0.0.1:8000
-- **Admin panel:** http://127.0.0.1:8000/admin
+## Giriş (seed)
 
-PHP 8.3 yoksa: `INSTALL_PHP.md` dosyasına bakın.
+| Rol | E-posta | Şifre |
+|-----|---------|-------|
+| Admin | admin@siteyonetim.test | Admin123! |
+| Muhasebe | muhasebe@siteyonetim.test | Muhasebe123! |
+| Yönetici | yonetici@siteyonetim.test | Yonetici123! |
+| Daire sakini | sakin@siteyonetim.test | Sakin123! |
 
-## Ofis bilgisayarında kurulum
+## Seed verisi
 
-```bash
-git clone https://github.com/bulutselte3-bot/site-yonetim-erp.git
-cd site-yonetim-erp
-copy .env.example .env
-php composer.phar install
-php artisan key:generate
-New-Item database\database.sqlite -ItemType File -Force
-php artisan migrate --seed
-php artisan serve
+- **33 birim:** A Blok 16 daire + B Blok 16 daire + 1 dükkan (D1)
+- **33 sakin** (her birimde birincil malik)
+- Aidat, ısınma (33 okuma), ek gider, örnek tahsilatlar, site gideri
+
+## Daire sakini (portal)
+
+- `sakin@siteyonetim.test` → A Blok Daire 3 (Recep Kılıç) ile eşleştirilir
+- Cari ekstre ve PDF yalnızca kendi birimine açılır; site geneli raporlar kapalıdır
+
+## Test
+
+```powershell
+php artisan test
 ```
 
-## Gereksinimler
+## Depo
 
-- PHP 8.3+
-- Composer 2.x
-- MySQL 8.x (üretim) veya SQLite (yerel test)
-
-## Henüz yapılmadı (plan)
-
-- Daire / cari hesap / defter (ledger)
-- Aidat, ısınma, ek gider modülleri
-- Ödeme ve ekstre
-- PDF raporlar
-- Tam seed verisi (24 daire vb.)
+https://github.com/bulutselte3-bot/site-yonetim-erp.git

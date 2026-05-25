@@ -2,9 +2,14 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\AuthorizesSiteErpAccess;
+use App\Enums\ChargeRunStatus;
+use App\Enums\DistributionMethod;
 use App\Filament\Resources\ExpenseBillResource\Pages;
+use App\Models\Block;
 use App\Models\ExpenseBill;
 use App\Models\ExpenseCategory;
+use App\Services\ExpenseBillChargeService;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -14,9 +19,12 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-
 class ExpenseBillResource extends Resource
 {
+    use AuthorizesSiteErpAccess;
+
+    protected static string $siteErpPermission = 'charges.manage';
+
     protected static ?string $model = ExpenseBill::class;
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
@@ -39,10 +47,20 @@ class ExpenseBillResource extends Resource
             DatePicker::make('due_date')->label('Vade'),
             Select::make('expense_category_id')->label('Kategori')->options(ExpenseCategory::query()->pluck('name', 'id')),
             TextInput::make('total_amount')->label('Tutar')->numeric()->required(),
-            Select::make('distribution_method')->label('Dağıtım')->options([
-                'equal' => 'Eşit', 'share_ratio' => 'Arsa Payı', 'net_m2' => 'Net m²',
-            ])->default('equal'),
-            Select::make('status')->label('Durum')->options(['draft' => 'Taslak', 'posted' => 'Kesinleşti'])->default('draft'),
+            Select::make('distribution_method')
+                ->label('Dağıtım')
+                ->options(collect(DistributionMethod::cases())->mapWithKeys(
+                    fn (DistributionMethod $m) => [$m->value => $m->label()],
+                )->all())
+                ->default(DistributionMethod::Equal->value)
+                ->live()
+                ->required(),
+            Select::make('block_id')
+                ->label('Blok (blok dağıtımı)')
+                ->options(Block::query()->pluck('name', 'id'))
+                ->visible(fn ($get) => $get('distribution_method') === DistributionMethod::Block->value)
+                ->required(fn ($get) => $get('distribution_method') === DistributionMethod::Block->value),
+            Select::make('status')->label('Durum')->options(['draft' => 'Taslak', 'posted' => 'Kesinleşti'])->default('draft')->disabled(),
             Textarea::make('notes')->label('Not')->columnSpanFull(),
         ]);
     }
@@ -53,8 +71,16 @@ class ExpenseBillResource extends Resource
             TextColumn::make('title')->label('Başlık')->searchable(),
             TextColumn::make('bill_date')->label('Tarih')->date('d.m.Y'),
             TextColumn::make('total_amount')->label('Tutar')->money('TRY'),
+            TextColumn::make('distribution_method')->label('Dağıtım')->formatStateUsing(
+                fn ($state) => $state instanceof DistributionMethod ? $state->label() : DistributionMethod::tryFrom((string) $state)?->label() ?? $state,
+            ),
+            TextColumn::make('charge_run_id')
+                ->label('Birim')
+                ->state(fn (ExpenseBill $record): string => $record->chargeRun
+                    ? (string) $record->chargeRun->lines()->count()
+                    : '—'),
             TextColumn::make('status')->label('Durum')->badge(),
-        ]);
+        ])->defaultSort('bill_date', 'desc');
     }
 
     public static function getPages(): array

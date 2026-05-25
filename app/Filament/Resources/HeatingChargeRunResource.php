@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\AuthorizesSiteErpAccess;
 use App\Enums\ChargeRunType;
 use App\Filament\Resources\HeatingChargeRunResource\Pages;
 use App\Models\ChargeRun;
@@ -17,6 +18,10 @@ use Illuminate\Database\Eloquent\Builder;
 
 class HeatingChargeRunResource extends Resource
 {
+    use AuthorizesSiteErpAccess;
+
+    protected static string $siteErpPermission = 'charges.manage';
+
     protected static ?string $model = ChargeRun::class;
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedFire;

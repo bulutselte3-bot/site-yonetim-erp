@@ -12,6 +12,7 @@ class CreatePayment extends CreateRecord
 
     protected function afterCreate(): void
     {
-        app(PaymentService::class)->recordAndPost($this->record, auth()->id() ?? 1);
+        $fifo = (bool) ($this->form->getState()['fifo_allocate'] ?? true);
+        app(PaymentService::class)->recordAndPost($this->record, auth()->id() ?? 1, $fifo);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\AuthorizesSiteErpAccess;
 use App\Filament\Resources\SiteExpenseResource\Pages;
 use App\Models\ExpenseCategory;
 use App\Models\SiteExpense;
@@ -16,6 +17,10 @@ use Filament\Tables\Table;
 
 class SiteExpenseResource extends Resource
 {
+    use AuthorizesSiteErpAccess;
+
+    protected static string $siteErpPermission = 'expenses.manage';
+
     protected static ?string $model = SiteExpense::class;
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedReceiptPercent;

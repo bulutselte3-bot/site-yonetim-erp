@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\AuthorizesSiteErpAccess;
 use App\Filament\Resources\BlockResource\Pages;
 use App\Models\Block;
 use Filament\Forms\Components\Textarea;
@@ -14,6 +15,10 @@ use Filament\Tables\Table;
 
 class BlockResource extends Resource
 {
+    use AuthorizesSiteErpAccess;
+
+    protected static string $siteErpPermission = 'blocks.manage';
+
     protected static ?string $model = Block::class;
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
@@ -44,7 +49,8 @@ class BlockResource extends Resource
             ->columns([
                 TextColumn::make('code')->label('Kod')->searchable(),
                 TextColumn::make('name')->label('Ad')->searchable(),
-                TextColumn::make('units_count')->counts('units')->label('Daire'),
+                TextColumn::make('apartments_count')->counts('apartments')->label('Daire'),
+                TextColumn::make('shops_count')->counts('shops')->label('Dükkan'),
                 TextColumn::make('sort_order')->label('Sıra'),
             ])
             ->defaultSort('sort_order');

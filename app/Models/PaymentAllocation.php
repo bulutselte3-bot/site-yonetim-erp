@@ -20,4 +20,14 @@ class PaymentAllocation extends Model
     {
         return $this->belongsTo(Payment::class);
     }
+
+    public function chargeRunLine(): BelongsTo
+    {
+        return $this->belongsTo(ChargeRunLine::class);
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
 }

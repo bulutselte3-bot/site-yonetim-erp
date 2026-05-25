@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Concerns\ImmutableLedgerRecord;
 use App\Enums\LedgerSide;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LedgerEntry extends Model
 {
+    use ImmutableLedgerRecord;
+
     protected $fillable = [
         'ledger_transaction_id', 'account_id', 'side', 'amount', 'description',
     ];

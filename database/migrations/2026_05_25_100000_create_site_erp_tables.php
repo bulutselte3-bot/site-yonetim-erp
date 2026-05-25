@@ -47,9 +47,7 @@ return new class extends Migration
             $table->foreignId('block_id')->constrained()->cascadeOnDelete();
             $table->foreignId('account_id')->nullable()->constrained('accounts')->nullOnDelete();
             $table->string('door_no', 16);
-            $table->unsignedTinyInteger('floor')->nullable();
-            $table->decimal('gross_m2', 8, 2)->nullable();
-            $table->decimal('net_m2', 8, 2)->nullable();
+            $table->string('unit_type', 16)->default('apartment');
             $table->decimal('share_ratio', 8, 4)->default(1);
             $table->string('status', 16)->default('active');
             $table->text('notes')->nullable();

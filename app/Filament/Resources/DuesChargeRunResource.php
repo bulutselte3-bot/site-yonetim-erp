@@ -2,9 +2,11 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\AuthorizesSiteErpAccess;
 use App\Enums\ChargeRunType;
 use App\Filament\Resources\DuesChargeRunResource\Pages;
 use App\Models\ChargeRun;
+use App\Models\SiteSetting;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -17,6 +19,10 @@ use Illuminate\Database\Eloquent\Builder;
 
 class DuesChargeRunResource extends Resource
 {
+    use AuthorizesSiteErpAccess;
+
+    protected static string $siteErpPermission = 'charges.manage';
+
     protected static ?string $model = ChargeRun::class;
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
@@ -40,11 +46,20 @@ class DuesChargeRunResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
+        $defaultAmount = SiteSetting::query()->value('default_dues_amount') ?? 850;
+
         return $schema->components([
             TextInput::make('title')->label('Başlık')->required(),
-            TextInput::make('period_year')->label('Yıl')->numeric()->required(),
-            TextInput::make('period_month')->label('Ay')->numeric()->required(),
-            DatePicker::make('run_date')->label('Borçlandırma Tarihi')->required(),
+            TextInput::make('period_year')->label('Yıl')->numeric()->required()->default((int) date('Y')),
+            TextInput::make('period_month')->label('Ay')->numeric()->required()->default((int) date('m')),
+            TextInput::make('amount_per_unit')
+                ->label('Aidat Tutarı (₺)')
+                ->numeric()
+                ->required()
+                ->default($defaultAmount)
+                ->dehydrated(false)
+                ->helperText('Her malik dairesi için uygulanacak tutar. Kayıt sonrası düzenlemede "Bütün maliklere işle" kullanın.'),
+            DatePicker::make('run_date')->label('Borçlandırma Tarihi')->required()->default(now()),
             DatePicker::make('due_date')->label('Vade')->required(),
             Textarea::make('notes')->label('Not')->columnSpanFull(),
         ]);
@@ -56,6 +71,7 @@ class DuesChargeRunResource extends Resource
             TextColumn::make('title')->label('Başlık')->searchable(),
             TextColumn::make('period_year')->label('Yıl'),
             TextColumn::make('period_month')->label('Ay'),
+            TextColumn::make('lines_count')->label('Daire')->counts('lines'),
             TextColumn::make('total_amount')->label('Toplam')->money('TRY'),
             TextColumn::make('status')->label('Durum')->badge(),
             TextColumn::make('due_date')->label('Vade')->date('d.m.Y'),

@@ -1,20 +1,13 @@
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <meta charset="utf-8">
-    <title>Cari Ekstre</title>
-    <style>
-        body { font-family: DejaVu Sans, sans-serif; font-size: 12px; color: #334155; }
-        h1 { font-size: 18px; margin-bottom: 4px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-        th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
-        th { background: #f1f5f9; }
-        .right { text-align: right; }
-    </style>
-</head>
-<body>
-    <h1>Daire Cari Ekstre</h1>
+@extends('reports.layout')
+
+@section('title', 'Cari Ekstre')
+@section('report-title', 'Daire Cari Ekstre')
+
+@section('content')
     <p><strong>{{ $unit->label() }}</strong></p>
+    @if(!empty($periodLabel))
+        <p class="meta">Dönem: {{ $periodLabel }}</p>
+    @endif
     <table>
         <thead>
             <tr>
@@ -39,5 +32,4 @@
             @endforeach
         </tbody>
     </table>
-</body>
-</html>
+@endsection

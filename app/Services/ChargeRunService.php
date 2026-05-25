@@ -10,7 +10,9 @@ use App\Enums\LedgerSide;
 use App\Models\ChargeRun;
 use App\Models\Unit;
 use App\Repositories\AccountRepository;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ChargeRunService
 {
@@ -20,9 +22,37 @@ class ChargeRunService
         protected AccountRepository $accounts,
     ) {}
 
+    public function ownerUnits(): Collection
+    {
+        return Unit::query()
+            ->with(['block', 'account', 'residents'])
+            ->where('status', 'active')
+            ->whereHas('residents', fn ($q) => $q->where('unit_residents.role', 'owner'))
+            ->orderBy('block_id')
+            ->orderBy('door_no')
+            ->get();
+    }
+
     public function generateLines(ChargeRun $run, float $amountPerUnit): ChargeRun
     {
-        $units = Unit::query()->with('block', 'account')->where('status', 'active')->get();
+        return $this->generateDuesLinesForOwners($run, $amountPerUnit);
+    }
+
+    public function generateDuesLinesForOwners(ChargeRun $run, float $amountPerUnit): ChargeRun
+    {
+        $units = $this->ownerUnits();
+
+        if ($units->isEmpty()) {
+            throw ValidationException::withMessages([
+                'amount_per_unit' => 'Malik atanmış aktif daire bulunamadı. Önce sakinleri malik olarak dairelere bağlayın.',
+            ]);
+        }
+
+        if ($amountPerUnit <= 0) {
+            throw ValidationException::withMessages([
+                'amount_per_unit' => 'Aidat tutarı 0\'dan büyük olmalıdır.',
+            ]);
+        }
 
         DB::transaction(function () use ($run, $units, $amountPerUnit) {
             $run->lines()->delete();
@@ -47,10 +77,20 @@ class ChargeRunService
 
     public function post(ChargeRun $run, int $userId): ChargeRun
     {
-        $revenue = $this->accounts->systemAccount('4100', 'Aidat Gelirleri', \App\Enums\AccountType::Revenue);
+        if ($run->lines()->count() === 0) {
+            throw ValidationException::withMessages([
+                'lines' => 'Borç satırı yok. Önce maliklere işle veya satırları oluşturun.',
+            ]);
+        }
+
+        $revenue = $this->revenueAccountForRun($run);
 
         return DB::transaction(function () use ($run, $revenue, $userId) {
             foreach ($run->lines as $line) {
+                if ($line->ledger_transaction_id) {
+                    continue;
+                }
+
                 $txn = $this->ledger->post(new LedgerTransactionDto(
                     number: 'CHG-' . $run->id . '-' . $line->id,
                     transactionDate: $run->run_date->format('Y-m-d'),
@@ -89,8 +129,24 @@ class ChargeRunService
             'status' => ChargeRunStatus::Draft,
         ]);
 
-        $this->generateLines($run, $amount);
+        $this->generateDuesLinesForOwners($run, $amount);
 
         return $run;
+    }
+
+    public function revenueAccountForRun(ChargeRun $run): \App\Models\Account
+    {
+        return match ($run->type) {
+            ChargeRunType::Heating => $this->accounts->systemAccount('4200', 'Isınma Gelirleri', \App\Enums\AccountType::Revenue),
+            ChargeRunType::Extra => $this->accounts->systemAccount('4300', 'Ek Gider Tahakkuku', \App\Enums\AccountType::Revenue),
+            default => $this->accounts->systemAccount('4100', 'Aidat Gelirleri', \App\Enums\AccountType::Revenue),
+        };
+    }
+
+    public function createAndPostDuesBatch(int $year, int $month, float $amountPerUnit, int $userId): ChargeRun
+    {
+        $run = $this->createDuesRun($year, $month, $amountPerUnit, $userId);
+
+        return $this->post($run, $userId);
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\AuthorizesSiteErpAccess;
+use App\Enums\UnitType;
 use App\Filament\Resources\UnitResource\Pages;
 use App\Models\Block;
 use App\Models\Unit;
@@ -13,9 +15,14 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class UnitResource extends Resource
 {
+    use AuthorizesSiteErpAccess;
+
+    protected static string $siteErpPermission = 'units.manage';
+
     protected static ?string $model = Unit::class;
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedHome;
@@ -32,14 +39,21 @@ class UnitResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'door_no';
 
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with('block');
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
             Select::make('block_id')->label('Blok')->options(Block::query()->pluck('name', 'id'))->required()->searchable(),
+            Select::make('unit_type')->label('Birim Tipi')->options([
+                UnitType::Apartment->value => UnitType::Apartment->label(),
+                UnitType::Shop->value => UnitType::Shop->label(),
+            ])->default(UnitType::Apartment->value)->required(),
             TextInput::make('door_no')->label('Kapı No')->required(),
-            TextInput::make('floor')->label('Kat')->numeric(),
-            TextInput::make('gross_m2')->label('Brüt m²')->numeric(),
-            TextInput::make('net_m2')->label('Net m²')->numeric(),
+            TextInput::make('owner_name')->label('Malik adı')->maxLength(120),
             TextInput::make('share_ratio')->label('Arsa Payı')->numeric()->default(1),
             Select::make('status')->label('Durum')->options(['active' => 'Aktif', 'inactive' => 'Pasif'])->default('active'),
             Textarea::make('notes')->label('Not')->columnSpanFull(),
@@ -50,10 +64,17 @@ class UnitResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('block.code')->label('Blok'),
-                TextColumn::make('door_no')->label('Daire')->searchable(),
-                TextColumn::make('floor')->label('Kat'),
-                TextColumn::make('net_m2')->label('Net m²'),
+                TextColumn::make('display_label')
+                    ->label('Daire / Malik')
+                    ->state(fn (Unit $record): string => $record->labelWithOwner())
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->where(function (Builder $q) use ($search) {
+                            $q->where('door_no', 'like', "%{$search}%")
+                                ->orWhere('owner_name', 'like', "%{$search}%")
+                                ->orWhereHas('block', fn (Builder $b) => $b->where('code', 'like', "%{$search}%"));
+                        });
+                    }),
+                TextColumn::make('unit_type')->label('Tip')->formatStateUsing(fn ($state) => $state?->label() ?? '-')->badge(),
                 TextColumn::make('share_ratio')->label('Pay'),
                 TextColumn::make('status')->label('Durum')->badge(),
             ])

@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Concerns\AuthorizesSiteErpAccess;
 use App\Filament\Resources\PaymentResource\Pages;
+use App\Models\SiteSetting;
 use App\Models\Payment;
 use App\Models\Unit;
 use Filament\Forms\Components\DatePicker;
@@ -17,6 +19,10 @@ use Filament\Tables\Table;
 
 class PaymentResource extends Resource
 {
+    use AuthorizesSiteErpAccess;
+
+    protected static string $siteErpPermission = 'payments.manage';
+
     protected static ?string $model = Payment::class;
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
@@ -41,10 +47,18 @@ class PaymentResource extends Resource
             )->searchable()->required(),
             TextInput::make('payer_name')->label('Ödeyen'),
             TextInput::make('amount')->label('Tutar')->numeric()->required(),
+            \Filament\Forms\Components\Toggle::make('fifo_allocate')
+                ->label('Borçlardan otomatik düş (FIFO)')
+                ->default(true)
+                ->dehydrated(false),
             Select::make('method')->label('Yöntem')->options([
                 'cash' => 'Nakit', 'bank_transfer' => 'Havale', 'card' => 'Kart', 'eft' => 'EFT',
-            ])->default('bank_transfer'),
-            TextInput::make('bank_reference')->label('Referans'),
+            ])->default('bank_transfer')->live(),
+            \Filament\Forms\Components\Placeholder::make('iban_hint')
+                ->label('Site IBAN')
+                ->content(fn (): string => SiteSetting::query()->value('bank_iban') ?: 'Site ayarlarında IBAN tanımlı değil')
+                ->visible(fn ($get): bool => in_array($get('method'), ['bank_transfer', 'eft'], true)),
+            TextInput::make('bank_reference')->label('Referans / dekont no'),
             Textarea::make('notes')->label('Not')->columnSpanFull(),
         ]);
     }
